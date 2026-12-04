@@ -98,7 +98,23 @@
           "closes": "23:59"
         }
       ],
-      "description": "Ежедневно 10:00–24:00. Приём: г. Краснодар, ул. Северная, 443, офис 311."
+      "contactPoint": [
+        {
+          "@type": "ContactPoint",
+          "contactType": "emergency",
+          "telephone": "+79933214885",
+          "availableLanguage": "ru",
+          "areaServed": "RU",
+          "description": "Срочные звонки (задержание, обыск, вызов на допрос) — круглосуточно",
+          "hoursAvailable": {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+            "opens": "00:00",
+            "closes": "23:59"
+          }
+        }
+      ],
+      "description": "Плановый приём ежедневно 10:00–24:00: г. Краснодар, ул. Северная, 443, офис 311. Срочные звонки — круглосуточно. Выезд к задержанному по Краснодару — в течение 1 часа. Ответ в мессенджере — в течение 15 минут. Оплата по этапам или рассрочка."
     },
     {
       "@type": "WebSite",
