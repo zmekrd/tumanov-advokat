@@ -1,19 +1,114 @@
 (function () {
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // 1. Mobile drawer menu
   var btn = document.querySelector(".nav-toggle");
   var menu = document.getElementById("menu");
   if (btn && menu) {
     btn.addEventListener("click", function () {
       var open = menu.classList.toggle("open");
+      var siteHdr = document.querySelector("header.site");
+      if (siteHdr) siteHdr.classList.toggle("menu-open", open);
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     });
     menu.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", function () {
         menu.classList.remove("open");
+        var siteHdr2 = document.querySelector("header.site");
+        if (siteHdr2) siteHdr2.classList.remove("menu-open");
         btn.setAttribute("aria-expanded", "false");
       });
     });
   }
 
+  // 2. Reading progress hairline + header scroll state
+  var prog = document.getElementById("read-progress");
+  var hdr = document.querySelector("header.site");
+  var scrollTick = false;
+  function onScrollFrame() {
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (hdr) hdr.classList.toggle("is-scrolled", y > 24);
+    if (prog) {
+      var docH = document.documentElement.scrollHeight - window.innerHeight;
+      var p = docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0;
+      prog.style.setProperty("--read-p", p.toFixed(4));
+    }
+    scrollTick = false;
+  }
+  window.addEventListener("scroll", function () {
+    if (!scrollTick) {
+      scrollTick = true;
+      requestAnimationFrame(onScrollFrame);
+    }
+  }, { passive: true });
+  onScrollFrame();
+
+  // 3. Interactive Emergency Switcher Tabs (#chto-delat)
+  var sitSection = document.getElementById("chto-delat");
+  if (sitSection) {
+    var tabs = sitSection.querySelectorAll("[data-sit-tab]");
+    var grid = sitSection.querySelector(".sit-grid");
+    var cards = sitSection.querySelectorAll(".sit");
+    if (tabs.length && grid && cards.length) {
+      var dontTips = {
+        "sit-zaderzhanie": "Не давайте показаний без адвоката и не подписывайте пустые или непрочитанные листы.",
+        "sit-obysk": "Не препятствуйте физически, но не подписывайте протокол без сверки списка изъятого.",
+        "sit-dopros": "Не отвечайте «по памяти» на неясные вопросы — вы вправе воспользоваться ст. 51 Конституции РФ.",
+        "sit-sud": "Не откладывайте ознакомление с томами дела и ходатайства на последнее заседание.",
+        "sit-grazhdanskij": "Не пропускайте процессуальные сроки подачи возражений или встречного иска.",
+        "sit-interpol": "Не пересекайте границы и не отправляйте запросы наугад до правовой проверки статуса."
+      };
+      cards.forEach(function (card) {
+        if (card.querySelector(".sit-col-left")) return;
+        var tag = card.querySelector(".sit-tag");
+        var h3 = card.querySelector("h3");
+        var left = document.createElement("div");
+        left.className = "sit-col-left";
+        var right = document.createElement("div");
+        right.className = "sit-col-right";
+        var children = Array.prototype.slice.call(card.children);
+        var inRight = false;
+        children.forEach(function (ch) {
+          if (ch === tag || ch === h3) return;
+          if (ch.tagName === "H4" && /Что делаю я/i.test(ch.textContent || "")) inRight = true;
+          if (inRight) right.appendChild(ch);
+          else left.appendChild(ch);
+        });
+        if (dontTips[card.id]) {
+          var dont = document.createElement("p");
+          dont.className = "sit-dont";
+          dont.innerHTML = "<strong>Не делайте:</strong> " + dontTips[card.id];
+          left.appendChild(dont);
+        }
+        card.appendChild(left);
+        card.appendChild(right);
+      });
+
+      function activateTab(targetId) {
+        tabs.forEach(function (t) {
+          t.setAttribute("aria-selected", t.getAttribute("data-sit-tab") === targetId ? "true" : "false");
+        });
+        if (targetId === "all") {
+          grid.classList.remove("is-tabbed");
+          cards.forEach(function (c) { c.classList.remove("is-active"); });
+        } else {
+          grid.classList.add("is-tabbed");
+          cards.forEach(function (c) {
+            c.classList.toggle("is-active", c.id === targetId);
+          });
+        }
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener("click", function () {
+          activateTab(t.getAttribute("data-sit-tab"));
+        });
+      });
+      activateTab("sit-zaderzhanie");
+    }
+  }
+
+  // 4. Legacy lead-form fallback
   var form = document.getElementById("lead-form");
   if (form) {
     form.addEventListener("submit", function (e) {
@@ -43,47 +138,95 @@
     });
   }
 
-  if (!document.documentElement.classList.contains("js-motion")) return;
-
-  var revealSel = "main > section:not(.hero), .band, .card, .case, .quote, .step, .certs a, .faq, .facts div";
-  var reveals = document.querySelectorAll(revealSel);
-  reveals.forEach(function (el) { el.classList.add("reveal"); });
-  [".grid-2 .card", ".grid-3 .card", ".cases .case", ".reviews .quote", ".steps .step", ".certs a"].forEach(function (sel) {
-    document.querySelectorAll(sel).forEach(function (el, i) {
-      el.style.transitionDelay = (i * 0.09) + "s";
-    });
-  });
-
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    reveals.forEach(function (el) { io.observe(el); });
-  } else {
-    reveals.forEach(function (el) { el.classList.add("is-visible"); });
+  // 5. Animated hero metric counters
+  if (!reduced) {
+    var counters = document.querySelectorAll(".hero-metrics-list b[data-count]");
+    if (counters.length) {
+      var startTs = null;
+      var dur = 850;
+      function stepCounters(ts) {
+        if (!startTs) startTs = ts;
+        var t = Math.min(1, (ts - startTs) / dur);
+        var ease = 1 - Math.pow(1 - t, 3);
+        counters.forEach(function (el) {
+          var target = parseInt(el.getAttribute("data-count") || "0", 10);
+          var suffix = el.getAttribute("data-suffix") || "";
+          var val = Math.max(1, Math.round(target * ease));
+          el.textContent = (t >= 1 ? target : val) + suffix;
+        });
+        if (t < 1) requestAnimationFrame(stepCounters);
+      }
+      requestAnimationFrame(stepCounters);
+    }
   }
-  setTimeout(function () {
-    document.documentElement.classList.add("motion-fallback");
-    reveals.forEach(function (el) { el.classList.add("is-visible"); });
-  }, 4000);
 
-  var photo = document.querySelector(".hero-photo img");
-  if (photo && window.matchMedia("(min-width: 981px)").matches) {
-    var ticking = false;
-    window.addEventListener("scroll", function () {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(function () {
-        var y = window.scrollY;
-        photo.style.translate = "0 " + Math.min(Math.max(y * 0.1, 0), 56) + "px";
-        ticking = false;
+  // 6. Smooth scroll-reveal (IntersectionObserver + immediate in-viewport check + fast fallback)
+  if (document.documentElement.classList.contains("js-motion") && !reduced) {
+    var revealSel = "main > section:not(.hero-editorial):not(.adv) .section-head, .card, .case, .quote, .flow-steps li, .certs a, .faq, .facts div, .adv-list li, .ep-stage";
+    var reveals = document.querySelectorAll(revealSel);
+    reveals.forEach(function (el) {
+      var rect = el.getBoundingClientRect();
+      el.classList.add("reveal");
+      if (rect.top < window.innerHeight * 0.96) {
+        el.classList.add("is-visible");
+      }
+    });
+    [".grid-2 .card", ".grid-3 .card", ".cases .case", ".reviews .quote", ".flow-steps li", ".certs a", ".adv-list li"].forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el, i) {
+        el.style.transitionDelay = Math.min(i * 0.065, 0.35) + "s";
       });
-    }, { passive: true });
+    });
+
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
+      reveals.forEach(function (el) {
+        if (!el.classList.contains("is-visible")) io.observe(el);
+      });
+    } else {
+      reveals.forEach(function (el) { el.classList.add("is-visible"); });
+    }
+    setTimeout(function () {
+      document.documentElement.classList.add("motion-fallback");
+      reveals.forEach(function (el) { el.classList.add("is-visible"); });
+    }, 1200);
+
+    // 7. Subtle desktop-only parallax on Hero & МИХАИЛ ТУМАНОВ portrait section
+    if (finePointer && window.matchMedia("(min-width: 981px)").matches) {
+      var heroImg = document.querySelector(".hero-bg-photo img");
+      var epStage = document.querySelector(".ep-stage");
+      var epTitle = document.querySelector(".ep-title");
+      var epImg = document.querySelector(".ep-figure img");
+      var pTick = false;
+      function updateParallax() {
+        var y = window.scrollY || 0;
+        if (heroImg && y < 900) {
+          heroImg.style.transform = "translate3d(0," + Math.min(y * 0.08, 42).toFixed(1) + "px,0) scale(1.02)";
+        }
+        if (epStage && epTitle && epImg) {
+          var r = epStage.getBoundingClientRect();
+          if (r.bottom > 0 && r.top < window.innerHeight) {
+            var progEp = (window.innerHeight * 0.5 - (r.top + r.height * 0.5)) / window.innerHeight;
+            var clamped = Math.max(-1, Math.min(1, progEp));
+            epTitle.style.transform = "translate3d(-50%," + (clamped * 16).toFixed(1) + "px,0)";
+            epImg.style.transform = "translate3d(0," + (-clamped * 10).toFixed(1) + "px,0)";
+          }
+        }
+        pTick = false;
+      }
+      window.addEventListener("scroll", function () {
+        if (!pTick) {
+          pTick = true;
+          requestAnimationFrame(updateParallax);
+        }
+      }, { passive: true });
+    }
   }
 })();
 
